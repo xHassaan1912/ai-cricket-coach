@@ -1,2 +1,10 @@
-// Voice coach & optional AI coach feature barrel (populated on feat/voice-and-ai-coach)
-export {};
+export {
+  deepCoachMetricSchema,
+  deepCoachRequestSchema,
+  deepCoachResponseSchema,
+  type DeepCoachRequest,
+  type DeepCoachResponse,
+} from "./types";
+export { useVoiceCoach } from "./hooks/useVoiceCoach";
+export { requestDeepCoach } from "./api/requestDeepCoach";
+export { CoachWorkspace } from "./components/CoachWorkspace";
