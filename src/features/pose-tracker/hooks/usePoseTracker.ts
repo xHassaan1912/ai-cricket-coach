@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  POSE_LANDMARK,
   analyzePose,
   type CapturedFrame,
   type LandmarkPoint,
@@ -16,18 +17,21 @@ import {
 import {
   drawAnnotatedPose,
   drawPositioningGuide,
+  drawSwingTrail,
 } from "../lib/skeleton-renderer";
 import type { CameraStatus, TrackerModelStatus } from "../types";
 
 export interface UsePoseTrackerOptions {
   config: SessionConfig;
   showTargetGuide?: boolean;
+  showSwingTrail?: boolean;
   onFrameAnalyzed?: (landmarks: LandmarkPoint[], analysis: PoseAnalysis) => void;
 }
 
 export function usePoseTracker({
   config,
   showTargetGuide = true,
+  showSwingTrail = true,
   onFrameAnalyzed,
 }: UsePoseTrackerOptions) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -37,6 +41,7 @@ export function usePoseTracker({
   const lastVideoTimeRef = useRef<number>(-1);
   const latestLandmarksRef = useRef<LandmarkPoint[]>([]);
   const latestAnalysisRef = useRef<PoseAnalysis | null>(null);
+  const swingTrailRef = useRef<Array<{ x: number; y: number }>>([]);
 
   const [cameraStatus, setCameraStatus] = useState<CameraStatus>("idle");
   const [modelStatus, setModelStatus] = useState<TrackerModelStatus>("idle");
@@ -48,16 +53,25 @@ export function usePoseTracker({
 
   const configRef = useRef(config);
   const showTargetGuideRef = useRef(showTargetGuide);
+  const showSwingTrailRef = useRef(showSwingTrail);
   const mirroredRef = useRef(mirrored);
   const onFrameAnalyzedRef = useRef(onFrameAnalyzed);
 
   useEffect(() => {
     configRef.current = config;
+    swingTrailRef.current = [];
   }, [config]);
 
   useEffect(() => {
     showTargetGuideRef.current = showTargetGuide;
   }, [showTargetGuide]);
+
+  useEffect(() => {
+    showSwingTrailRef.current = showSwingTrail;
+    if (!showSwingTrail) {
+      swingTrailRef.current = [];
+    }
+  }, [showSwingTrail]);
 
   useEffect(() => {
     mirroredRef.current = mirrored;
@@ -179,6 +193,27 @@ export function usePoseTracker({
               );
 
               if (landmarks.length > 0) {
+                if (showSwingTrailRef.current) {
+                  const leadWristIdx =
+                    configRef.current.handedness === "right"
+                      ? POSE_LANDMARK.LEFT_WRIST
+                      : POSE_LANDMARK.RIGHT_WRIST;
+                  const wrist = landmarks[leadWristIdx];
+                  if (wrist && (wrist.visibility ?? 1) >= 0.45) {
+                    swingTrailRef.current.push({ x: wrist.x, y: wrist.y });
+                    if (swingTrailRef.current.length > 18) {
+                      swingTrailRef.current.shift();
+                    }
+                    drawSwingTrail(
+                      ctx,
+                      swingTrailRef.current,
+                      canvas.width,
+                      canvas.height,
+                      mirroredRef.current,
+                    );
+                  }
+                }
+
                 drawAnnotatedPose(ctx, landmarks, analysis, {
                   width: canvas.width,
                   height: canvas.height,
