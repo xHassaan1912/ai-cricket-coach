@@ -1,2 +1,12 @@
-// Session setup feature barrel (populated on feat/session-setup-ui)
-export {};
+export {
+  DEFAULT_SESSION_CONFIG,
+  type SessionConfig,
+} from "./types";
+export {
+  SessionSetupBar,
+  type SessionSetupBarProps,
+} from "./components/SessionSetupBar";
+export {
+  IdealFormGuide,
+  type IdealFormGuideProps,
+} from "./components/IdealFormGuide";
