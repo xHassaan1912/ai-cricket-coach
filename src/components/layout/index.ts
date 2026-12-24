@@ -1,2 +1,1 @@
-// Shared layout components (populated on feat/session-setup-ui)
-export {};
+export { Header, type HeaderProps } from "./Header";

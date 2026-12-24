@@ -1,2 +1,3 @@
-// Shared UI primitives (populated on feat/session-setup-ui)
-export {};
+export { Button, type ButtonProps } from "./Button";
+export { Badge, type BadgeProps } from "./Badge";
+export { Card } from "./Card";
