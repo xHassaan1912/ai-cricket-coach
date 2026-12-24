@@ -344,3 +344,43 @@ export function drawAnnotatedPose(
 
   ctx.restore();
 }
+
+export function drawSwingTrail(
+  ctx: CanvasRenderingContext2D,
+  points: Array<{ x: number; y: number }>,
+  width: number,
+  height: number,
+  mirrored: boolean,
+) {
+  if (points.length < 2) {
+    return;
+  }
+
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const ratio = i / points.length;
+    const p1 = toPixel(prev, width, height, mirrored);
+    const p2 = toPixel(curr, width, height, mirrored);
+
+    ctx.strokeStyle = `rgba(34, 211, 238, ${(ratio * 0.78).toFixed(2)})`;
+    ctx.lineWidth = 2 + ratio * 6;
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y);
+    ctx.lineTo(p2.x, p2.y);
+    ctx.stroke();
+  }
+
+  const tip = points[points.length - 1];
+  const tipPx = toPixel(tip, width, height, mirrored);
+  ctx.beginPath();
+  ctx.fillStyle = "rgba(16, 185, 129, 0.92)";
+  ctx.arc(tipPx.x, tipPx.y, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}

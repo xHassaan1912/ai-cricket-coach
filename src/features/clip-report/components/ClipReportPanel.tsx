@@ -5,18 +5,24 @@ import {
   AlertCircle,
   CheckCircle2,
   Download,
+  Dumbbell,
   Eye,
+  KeyRound,
   RotateCcw,
   Sparkles,
+  Target,
+  Volume2,
+  Wrench,
   X,
 } from "lucide-react";
-import { Badge, Button, Card } from "@/components/ui";
+import { Badge, Button, Card, ScoreRing } from "@/components/ui";
 import {
   SHOT_DEFINITIONS,
   type MetricEvaluation,
   type PoseAnalysis,
 } from "@/features/biomechanics";
 import { cn } from "@/lib/cn";
+import type { CoachLanguage, DeepCoachSections } from "@/lib/coach-schema";
 import {
   downloadCanvasAsPng,
   renderAnnotatedReportCanvas,
@@ -30,9 +36,30 @@ export interface ClipReportPanelProps {
     annotatedImageDataUrl: string,
     analysis: PoseAnalysis,
   ) => void;
+  onSpeakText?: (text: string) => void;
+  onOpenKeySettings?: () => void;
+  coachLanguage?: CoachLanguage;
+  onChangeCoachLanguage?: (lang: CoachLanguage) => void;
   isDeepCoachLoading?: boolean;
   deepCoachReply?: string | null;
+  deepCoachSections?: DeepCoachSections | null;
+  deepCoachModel?: string | null;
   deepCoachError?: string | null;
+  hasApiKeyConfigured?: boolean;
+}
+
+function getBarPositions(metric: MetricEvaluation) {
+  const maxScale = metric.unit === "deg" ? (metric.targetMin === 0 ? 45 : 180) : 3.0;
+  const minScale = metric.unit === "deg" ? (metric.targetMin === 0 ? 0 : 60) : 0.4;
+  const span = maxScale - minScale;
+  const clampPct = (v: number) =>
+    Math.max(0, Math.min(100, ((v - minScale) / span) * 100));
+
+  return {
+    targetLeft: clampPct(metric.targetMin),
+    targetWidth: Math.max(4, clampPct(metric.targetMax) - clampPct(metric.targetMin)),
+    markerLeft: clampPct(metric.value),
+  };
 }
 
 function MetricRow({ metric }: { metric: MetricEvaluation }) {
@@ -48,8 +75,10 @@ function MetricRow({ metric }: { metric: MetricEvaluation }) {
       ? `${Math.round(metric.value)}°`
       : `${metric.value.toFixed(2)}x`;
 
+  const bar = getBarPositions(metric);
+
   return (
-    <div className="rounded-xl border border-slate-800/90 bg-slate-950/70 p-3 space-y-1.5">
+    <div className="rounded-xl border border-slate-800/90 bg-slate-950/75 p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-white">{metric.label}</span>
         <div className="flex items-center gap-1.5">
@@ -59,6 +88,29 @@ function MetricRow({ metric }: { metric: MetricEvaluation }) {
           <Badge tone={tone}>Target {metric.targetLabel}</Badge>
         </div>
       </div>
+
+      {/* Visual Target Range Bar */}
+      <div className="relative h-2 w-full overflow-hidden rounded-full bg-slate-800">
+        <div
+          className="absolute inset-y-0 rounded-full bg-emerald-500/35 ring-1 ring-emerald-500/40"
+          style={{
+            left: `${bar.targetLeft}%`,
+            width: `${bar.targetWidth}%`,
+          }}
+        />
+        <div
+          className={cn(
+            "absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-950 shadow",
+            metric.status === "good"
+              ? "bg-emerald-400"
+              : metric.status === "warning"
+                ? "bg-amber-400"
+                : "bg-rose-500",
+          )}
+          style={{ left: `${bar.markerLeft}%` }}
+        />
+      </div>
+
       <p className="text-xs text-slate-300">{metric.feedback}</p>
     </div>
   );
@@ -68,9 +120,16 @@ export function ClipReportPanel({
   report,
   onClose,
   onRequestDeepCoach,
+  onSpeakText,
+  onOpenKeySettings,
+  coachLanguage = "en",
+  onChangeCoachLanguage,
   isDeepCoachLoading = false,
   deepCoachReply,
+  deepCoachSections,
+  deepCoachModel,
   deepCoachError,
+  hasApiKeyConfigured = false,
 }: ClipReportPanelProps) {
   const safeInitialIdx =
     report.peakIndex >= 0
@@ -83,6 +142,10 @@ export function ClipReportPanel({
   const [showTargetGuide, setShowTargetGuide] = useState<boolean>(true);
   const [showAngles, setShowAngles] = useState<boolean>(true);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    setSelectedIndex(safeInitialIdx);
+  }, [report, safeInitialIdx]);
 
   const activeFrame =
     selectedIndex >= 0 && selectedIndex < report.frames.length
@@ -155,7 +218,7 @@ export function ClipReportPanel({
         : "rose";
 
   return (
-    <Card className="space-y-4 border-emerald-500/30 bg-slate-900/95">
+    <Card className="space-y-4 border-emerald-500/35 bg-slate-900/90">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-bold text-white sm:text-lg">
@@ -170,9 +233,9 @@ export function ClipReportPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={handleDownload}>
+          <Button variant="primary" size="sm" onClick={handleDownload}>
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            Download Image
+            Save Fix Image
           </Button>
           <Button variant="ghost" size="sm" onClick={onClose}>
             <X className="h-4 w-4" aria-hidden="true" />
@@ -184,10 +247,10 @@ export function ClipReportPanel({
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Left: Annotated Shot Image + Scrubber */}
         <div className="space-y-3 lg:col-span-7">
-          <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+          <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950 shadow-inner">
             <canvas
               ref={canvasRef}
-              className="block max-h-[480px] w-full object-contain"
+              className="block max-h-[500px] w-full object-contain"
             />
           </div>
 
@@ -203,7 +266,7 @@ export function ClipReportPanel({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-cyan-400" />
-                Target Arrows &amp; Ghost Pose
+                Target Pose &amp; Arrows
               </span>
             </div>
 
@@ -266,16 +329,19 @@ export function ClipReportPanel({
           ) : null}
         </div>
 
-        {/* Right: Biomechanics Breakdown & Deep AI Coach */}
+        {/* Right: Score Ring, Biomechanics Breakdown & Deep AI Vision Coach */}
         <div className="space-y-3 lg:col-span-5">
-          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-300">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              Coach Summary
+          <div className="flex items-center gap-3.5 rounded-xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/12 to-cyan-500/10 p-3.5">
+            <ScoreRing score={analysis.score} size={74} strokeWidth={6} label="Form" />
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Coach Verdict
+              </div>
+              <p className="text-xs font-medium leading-relaxed text-white sm:text-sm">
+                {analysis.primaryTip}
+              </p>
             </div>
-            <p className="mt-1.5 text-sm font-medium text-white">
-              {analysis.primaryTip}
-            </p>
           </div>
 
           <div className="space-y-2">
@@ -285,11 +351,49 @@ export function ClipReportPanel({
           </div>
 
           {onRequestDeepCoach ? (
-            <div className="space-y-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-white">
-                  Optional Deep AI Coach (Gemini Vision)
-                </span>
+            <div className="space-y-3 rounded-xl border border-cyan-500/25 bg-slate-950/80 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-cyan-300" aria-hidden="true" />
+                  <span className="text-xs font-bold text-white">
+                    Gemini Vision Commentary
+                  </span>
+                  {deepCoachModel ? (
+                    <Badge tone="cyan">{deepCoachModel}</Badge>
+                  ) : null}
+                </div>
+
+                {onChangeCoachLanguage ? (
+                  <div className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => onChangeCoachLanguage("en")}
+                      className={cn(
+                        "rounded-md px-2 py-0.5 font-medium cursor-pointer transition-colors",
+                        coachLanguage === "en"
+                          ? "bg-cyan-500/25 text-cyan-200"
+                          : "text-slate-400 hover:text-slate-200",
+                      )}
+                    >
+                      English
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeCoachLanguage("hinglish")}
+                      className={cn(
+                        "rounded-md px-2 py-0.5 font-medium cursor-pointer transition-colors",
+                        coachLanguage === "hinglish"
+                          ? "bg-cyan-500/25 text-cyan-200"
+                          : "text-slate-400 hover:text-slate-200",
+                      )}
+                    >
+                      Urdu / Hinglish
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
@@ -297,18 +401,76 @@ export function ClipReportPanel({
                   onClick={handleDeepCoach}
                 >
                   <Sparkles className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
-                  {isDeepCoachLoading ? "Analyzing..." : "Analyze Bat & Posture"}
+                  {isDeepCoachLoading
+                    ? "Analyzing with Gemini..."
+                    : deepCoachReply
+                      ? "Re-Analyze Frame"
+                      : "Analyze Bat & Posture"}
                 </Button>
+
+                {deepCoachReply && onSpeakText ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onSpeakText(deepCoachReply)}
+                  >
+                    <Volume2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                    Read Aloud
+                  </Button>
+                ) : null}
+
+                {!hasApiKeyConfigured && onOpenKeySettings ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={onOpenKeySettings}
+                  >
+                    <KeyRound className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+                    Add Free Key
+                  </Button>
+                ) : null}
               </div>
-              {deepCoachReply ? (
+
+              {deepCoachSections ? (
+                <div className="grid gap-2 text-xs">
+                  <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-2.5">
+                    <div className="flex items-center gap-1.5 font-semibold text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      What&apos;s Good
+                    </div>
+                    <p className="mt-1 text-slate-100">{deepCoachSections.strength}</p>
+                  </div>
+                  <div className="rounded-lg border border-rose-500/20 bg-rose-500/10 p-2.5">
+                    <div className="flex items-center gap-1.5 font-semibold text-rose-300">
+                      <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                      #1 Priority Fix
+                    </div>
+                    <p className="mt-1 text-slate-100">{deepCoachSections.priorityFix}</p>
+                  </div>
+                  <div className="rounded-lg border border-cyan-500/20 bg-cyan-500/10 p-2.5">
+                    <div className="flex items-center gap-1.5 font-semibold text-cyan-300">
+                      <Target className="h-3.5 w-3.5" aria-hidden="true" />
+                      Bat &amp; Head Alignment
+                    </div>
+                    <p className="mt-1 text-slate-100">{deepCoachSections.batAndHead}</p>
+                  </div>
+                  <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-2.5">
+                    <div className="flex items-center gap-1.5 font-semibold text-amber-300">
+                      <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />
+                      Next Practice Drill
+                    </div>
+                    <p className="mt-1 text-slate-100">{deepCoachSections.drill}</p>
+                  </div>
+                </div>
+              ) : deepCoachReply ? (
                 <p className="whitespace-pre-line text-xs leading-relaxed text-slate-200">
                   {deepCoachReply}
                 </p>
               ) : deepCoachError ? (
                 <p className="text-xs text-amber-300">{deepCoachError}</p>
               ) : (
-                <p className="text-[11px] text-slate-400">
-                  Sends this peak frame + measured joint angles to Gemini Vision for extra bat-angle and swing commentary (requires GEMINI_API_KEY in .env.local or Settings).
+                <p className="text-[11px] leading-relaxed text-slate-400">
+                  Sends your peak shot frame + measured joint angles to Gemini Vision for structured bat-path, head-alignment, and drill coaching in English or Urdu/Hinglish.
                 </p>
               )}
             </div>
