@@ -1,2 +1,11 @@
-// Pose tracker feature barrel (populated on feat/pose-tracker-camera)
-export {};
+export {
+  type CameraStatus,
+  type DrawPoseOptions,
+  type TrackerModelStatus,
+} from "./types";
+export { drawAnnotatedPose, drawPositioningGuide } from "./lib/skeleton-renderer";
+export { usePoseTracker, type UsePoseTrackerOptions } from "./hooks/usePoseTracker";
+export {
+  LiveCameraStage,
+  type LiveCameraStageProps,
+} from "./components/LiveCameraStage";
