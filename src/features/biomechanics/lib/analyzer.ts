@@ -215,7 +215,10 @@ export function analyzePose(
     };
   }
 
-  // Right-handed batsman leads with LEFT leg & LEFT arm; Left-handed mirrors to RIGHT leg & RIGHT arm.
+  // Right-handed cricket batsman leads with LEFT leg & LEFT arm; Left-handed mirrors to RIGHT.
+  // For Badminton Smash, the racket arm is the DOMINANT arm (RIGHT for right-handed, LEFT for left-handed).
+  const isBadminton = shot === "badminton_smash";
+
   const frontHipIdx =
     handedness === "right" ? POSE_LANDMARK.LEFT_HIP : POSE_LANDMARK.RIGHT_HIP;
   const frontKneeIdx =
@@ -225,18 +228,16 @@ export function analyzePose(
       ? POSE_LANDMARK.LEFT_ANKLE
       : POSE_LANDMARK.RIGHT_ANKLE;
 
-  const leadShoulderIdx =
-    handedness === "right"
-      ? POSE_LANDMARK.LEFT_SHOULDER
-      : POSE_LANDMARK.RIGHT_SHOULDER;
-  const leadElbowIdx =
-    handedness === "right"
-      ? POSE_LANDMARK.LEFT_ELBOW
-      : POSE_LANDMARK.RIGHT_ELBOW;
-  const leadWristIdx =
-    handedness === "right"
-      ? POSE_LANDMARK.LEFT_WRIST
-      : POSE_LANDMARK.RIGHT_WRIST;
+  const useRightArm = isBadminton ? handedness === "right" : handedness === "left";
+  const leadShoulderIdx = useRightArm
+    ? POSE_LANDMARK.RIGHT_SHOULDER
+    : POSE_LANDMARK.LEFT_SHOULDER;
+  const leadElbowIdx = useRightArm
+    ? POSE_LANDMARK.RIGHT_ELBOW
+    : POSE_LANDMARK.LEFT_ELBOW;
+  const leadWristIdx = useRightArm
+    ? POSE_LANDMARK.RIGHT_WRIST
+    : POSE_LANDMARK.LEFT_WRIST;
 
   const frontKneeVal = calculateAngleDegrees(
     landmarks[frontHipIdx],

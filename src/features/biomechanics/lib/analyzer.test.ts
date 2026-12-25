@@ -119,6 +119,25 @@ describe("analyzePose", () => {
     expect(knee?.correctionArrow).toBeDefined();
     expect(result.correctionArrows.length).toBeGreaterThan(0);
   });
+
+  it("evaluates dominant racket arm and mirrors cleanly for Badminton Smash", () => {
+    const landmarks = makeBaseLandmarks();
+    // Cock RIGHT arm into ~95° overhead smash trophy load for Right-Handed badminton player
+    landmarks[POSE_LANDMARK.RIGHT_SHOULDER] = { x: 0.58, y: 0.32, visibility: 0.99 };
+    landmarks[POSE_LANDMARK.RIGHT_ELBOW] = { x: 0.7, y: 0.28, visibility: 0.99 };
+    landmarks[POSE_LANDMARK.RIGHT_WRIST] = { x: 0.66, y: 0.14, visibility: 0.99 };
+
+    const rightySmash = analyzePose(landmarks, "badminton_smash", "right");
+    const leftySmash = analyzePose(landmarks, "badminton_smash", "left");
+
+    const rightyElbow = rightySmash.metrics.find((m) => m.key === "leadElbow");
+    const leftyElbow = leftySmash.metrics.find((m) => m.key === "leadElbow");
+
+    expect(rightySmash.bodyVisible).toBe(true);
+    expect(rightySmash.score).toBeGreaterThanOrEqual(85);
+    expect(rightyElbow?.jointIndices).toContain(POSE_LANDMARK.RIGHT_ELBOW);
+    expect(leftyElbow?.jointIndices).toContain(POSE_LANDMARK.LEFT_ELBOW);
+  });
 });
 
 describe("selectPeakFrameIndex", () => {

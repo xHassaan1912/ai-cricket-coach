@@ -42,7 +42,11 @@ export function renderAnnotatedReportCanvas(
       const shotTitle = SHOT_DEFINITIONS[frame.analysis.shot].title;
       const handedLabel =
         frame.analysis.handedness === "right" ? "RH" : "LH";
-      const headerText = `AI CRICKET COACH • ${shotTitle} (${handedLabel}) • Score ${frame.analysis.bodyVisible ? frame.analysis.score : "--"}/100`;
+      const brandLabel =
+        frame.analysis.shot === "badminton_smash"
+          ? "AI SPORTS COACH"
+          : "AI CRICKET COACH";
+      const headerText = `${brandLabel} • ${shotTitle} (${handedLabel}) • Score ${frame.analysis.bodyVisible ? frame.analysis.score : "--"}/100`;
 
       ctx.save();
       ctx.font = "700 13px system-ui, -apple-system, sans-serif";

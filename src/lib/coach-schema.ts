@@ -15,7 +15,7 @@ export const deepCoachRequestSchema = z.object({
   imageDataUrl: z
     .string()
     .startsWith("data:image/", "Expected a valid image data URL"),
-  shot: z.enum(["stance", "cover_drive", "pull_shot"]),
+  shot: z.enum(["stance", "cover_drive", "pull_shot", "badminton_smash"]),
   handedness: z.enum(["right", "left"]),
   score: z.number().min(0).max(100),
   language: coachLanguageSchema.default("en"),

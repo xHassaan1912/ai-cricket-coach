@@ -20,6 +20,7 @@ interface PoseSpec {
   backKnee: [number, number];
   backAnkle: [number, number];
   batTip: [number, number];
+  isBadminton?: boolean;
   kneeLabel: string;
   elbowLabel: string;
   plumbX: number;
@@ -83,6 +84,28 @@ const POSE_SPECS: Record<ShotType, PoseSpec> = {
     elbowLabel: "Compact Pull",
     plumbX: 132,
   },
+  badminton_smash: {
+    head: [114, 44],
+    neck: [116, 58],
+    leadShoulder: [100, 62],
+    backShoulder: [132, 64],
+    // Non-racket pointing arm (left arm for RH)
+    leadElbow: [82, 46],
+    leadWrist: [70, 26],
+    // Racket smash arm cocked high behind shoulder (right arm for RH)
+    backElbow: [152, 52],
+    backWrist: [148, 28],
+    hip: [120, 106],
+    leadKnee: [96, 134],
+    leadAnkle: [86, 166],
+    backKnee: [146, 136],
+    backAnkle: [160, 166],
+    batTip: [176, 14],
+    isBadminton: true,
+    kneeLabel: "130°–160°",
+    elbowLabel: "Trophy 75°–125°",
+    plumbX: 118,
+  },
 };
 
 export function ProPoseDiagram({ shot, handedness }: ProPoseDiagramProps) {
@@ -92,7 +115,8 @@ export function ProPoseDiagram({ shot, handedness }: ProPoseDiagramProps) {
 
   const headX = mx(spec.head[0]);
   const kneeX = mx(spec.leadKnee[0]);
-  const elbowX = mx(spec.leadElbow[0]);
+  const elbowX = mx(spec.isBadminton ? spec.backElbow[0] : spec.leadElbow[0]);
+  const elbowY = spec.isBadminton ? spec.backElbow[1] : spec.leadElbow[1];
   const plumbX = mx(spec.plumbX);
 
   return (
@@ -143,17 +167,41 @@ export function ProPoseDiagram({ shot, handedness }: ProPoseDiagramProps) {
 
         {/* Skeleton & Equipment Group (mirrored cleanly for Left-Handed) */}
         <g transform={isLefty ? "translate(240 0) scale(-1 1)" : undefined}>
-          {/* Bat */}
-          <line
-            x1={spec.leadWrist[0]}
-            y1={spec.leadWrist[1]}
-            x2={spec.batTip[0]}
-            y2={spec.batTip[1]}
-            stroke="#f59e0b"
-            strokeWidth="5"
-            strokeLinecap="round"
-            opacity="0.88"
-          />
+          {/* Bat or Badminton Racket */}
+          {spec.isBadminton ? (
+            <>
+              <line
+                x1={spec.backWrist[0]}
+                y1={spec.backWrist[1]}
+                x2={spec.batTip[0]}
+                y2={spec.batTip[1]}
+                stroke="#f59e0b"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              <ellipse
+                cx={spec.batTip[0] + 5}
+                cy={spec.batTip[1] - 2}
+                rx="10"
+                ry="7"
+                transform={`rotate(-25 ${spec.batTip[0] + 5} ${spec.batTip[1] - 2})`}
+                fill="rgba(245, 158, 11, 0.14)"
+                stroke="#f59e0b"
+                strokeWidth="2.2"
+              />
+            </>
+          ) : (
+            <line
+              x1={spec.leadWrist[0]}
+              y1={spec.leadWrist[1]}
+              x2={spec.batTip[0]}
+              y2={spec.batTip[1]}
+              stroke="#f59e0b"
+              strokeWidth="5"
+              strokeLinecap="round"
+              opacity="0.88"
+            />
+          )}
 
           {/* Back Leg */}
           <polyline
@@ -199,18 +247,18 @@ export function ProPoseDiagram({ shot, handedness }: ProPoseDiagramProps) {
           <polyline
             points={`${spec.backShoulder[0]},${spec.backShoulder[1]} ${spec.backElbow[0]},${spec.backElbow[1]} ${spec.backWrist[0]},${spec.backWrist[1]}`}
             fill="none"
-            stroke="#94a3b8"
-            strokeWidth="3.5"
+            stroke={spec.isBadminton ? "#22d3ee" : "#94a3b8"}
+            strokeWidth={spec.isBadminton ? "4" : "3.5"}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
 
-          {/* Lead Arm (Highlighted Cyan) */}
+          {/* Lead Arm */}
           <polyline
             points={`${spec.leadShoulder[0]},${spec.leadShoulder[1]} ${spec.leadElbow[0]},${spec.leadElbow[1]} ${spec.leadWrist[0]},${spec.leadWrist[1]}`}
             fill="none"
-            stroke="#22d3ee"
-            strokeWidth="4"
+            stroke={spec.isBadminton ? "#94a3b8" : "#22d3ee"}
+            strokeWidth={spec.isBadminton ? "3.5" : "4"}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -236,8 +284,8 @@ export function ProPoseDiagram({ shot, handedness }: ProPoseDiagramProps) {
             strokeWidth="2"
           />
           <circle
-            cx={spec.leadElbow[0]}
-            cy={spec.leadElbow[1]}
+            cx={spec.isBadminton ? spec.backElbow[0] : spec.leadElbow[0]}
+            cy={spec.isBadminton ? spec.backElbow[1] : spec.leadElbow[1]}
             r="5.5"
             fill="#22d3ee"
             fillOpacity="0.25"
@@ -266,16 +314,16 @@ export function ProPoseDiagram({ shot, handedness }: ProPoseDiagramProps) {
           </text>
 
           <rect
-            x={Math.max(4, Math.min(160, elbowX + (isLefty ? 10 : -80)))}
-            y={Math.max(40, spec.leadElbow[1] - 12)}
-            width="76"
+            x={Math.max(4, Math.min(154, elbowX + (isLefty ? 10 : -82)))}
+            y={Math.max(40, elbowY - 12)}
+            width="82"
             height="17"
             rx="5"
             fill="rgba(8, 145, 178, 0.9)"
           />
           <text
-            x={Math.max(4, Math.min(160, elbowX + (isLefty ? 10 : -80))) + 38}
-            y={Math.max(40, spec.leadElbow[1] - 12) + 11.5}
+            x={Math.max(4, Math.min(154, elbowX + (isLefty ? 10 : -82))) + 41}
+            y={Math.max(40, elbowY - 12) + 11.5}
             textAnchor="middle"
             fill="#ecfeff"
           >

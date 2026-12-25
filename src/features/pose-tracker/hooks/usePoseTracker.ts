@@ -194,11 +194,15 @@ export function usePoseTracker({
 
               if (landmarks.length > 0) {
                 if (showSwingTrailRef.current) {
-                  const leadWristIdx =
-                    configRef.current.handedness === "right"
-                      ? POSE_LANDMARK.LEFT_WRIST
-                      : POSE_LANDMARK.RIGHT_WRIST;
-                  const wrist = landmarks[leadWristIdx];
+                  const isBadminton =
+                    configRef.current.shot === "badminton_smash";
+                  const useRightWrist = isBadminton
+                    ? configRef.current.handedness === "right"
+                    : configRef.current.handedness === "left";
+                  const trackedWristIdx = useRightWrist
+                    ? POSE_LANDMARK.RIGHT_WRIST
+                    : POSE_LANDMARK.LEFT_WRIST;
+                  const wrist = landmarks[trackedWristIdx];
                   if (wrist && (wrist.visibility ?? 1) >= 0.45) {
                     swingTrailRef.current.push({ x: wrist.x, y: wrist.y });
                     if (swingTrailRef.current.length > 18) {

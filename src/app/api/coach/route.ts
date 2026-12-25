@@ -120,12 +120,21 @@ export async function POST(request: NextRequest) {
         ? "Write every value in natural, clear Roman Urdu / Hinglish cricket coaching style (e.g. 'Front knee thoda aur bend karein aur lead elbow upar rakhein')."
         : "Write every value in crisp, direct, motivating English cricket coaching style.";
 
+    const isBadminton = shot === "badminton_smash";
+    const coachRolePrompt = isBadminton
+      ? `You are an elite international badminton coach reviewing a ${handedness}-handed player in an overhead smash ready position.`
+      : `You are an elite international cricket batting coach reviewing a ${handedness}-handed batsman playing a ${shot.replace("_", " ")}.`;
+
+    const equipmentHint = isBadminton
+      ? 'Return ONLY valid JSON with exact keys: {"strength": "...", "priorityFix": "...", "batAndHead": "...", "drill": "..."}. Keep each field to 1 short, specific sentence (under 24 words). In batAndHead, comment on racket-arm trophy load and head tracking (or hand path if shadow practice).'
+      : 'Return ONLY valid JSON with exact keys: {"strength": "...", "priorityFix": "...", "batAndHead": "...", "drill": "..."}. Keep each field to 1 short, specific sentence (under 24 words). If no bat is visible (shadow practice), comment on hand/wrist path and head position.';
+
     const prompt = [
-      `You are an elite international cricket batting coach reviewing a ${handedness}-handed batsman playing a ${shot.replace("_", " ")}.`,
+      coachRolePrompt,
       `Pose biomechanics score: ${score}/100.`,
       `Measured joint metrics:\n${metricLines}`,
       languageInstruction,
-      'Return ONLY valid JSON with exact keys: {"strength": "...", "priorityFix": "...", "batAndHead": "...", "drill": "..."}. Keep each field to 1 short, specific sentence (under 24 words). If no bat is visible (shadow practice), comment on hand/wrist path and head position.',
+      equipmentHint,
     ].join("\n\n");
 
     let lastStatus = 502;
