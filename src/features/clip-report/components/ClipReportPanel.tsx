@@ -201,7 +201,7 @@ export function ClipReportPanel({
     );
   };
 
-  if (!activeFrame || !activeFrame.analysis.bodyVisible) {
+  if (!activeFrame) {
     return (
       <Card className="border-amber-500/30 bg-slate-900/95">
         <div className="flex items-start justify-between gap-4">
@@ -211,10 +211,10 @@ export function ClipReportPanel({
             </div>
             <div className="space-y-1">
               <h2 className="text-base font-bold text-white">
-                No Full Body Pose Detected in Clip
+                No Video Frames Captured
               </h2>
               <p className="text-xs text-slate-300">
-                Make sure your entire body from head to ankles stays inside the camera guide in good lighting, then capture another 5-second shot or upload a clearer photo.
+                Make sure your camera is active before recording a 5-second shot, or upload a photo/video clip.
               </p>
             </div>
           </div>
@@ -234,8 +234,9 @@ export function ClipReportPanel({
 
   const { analysis } = activeFrame;
   const shot = SHOT_DEFINITIONS[analysis.shot];
-  const scoreTone =
-    analysis.score >= 85
+  const scoreTone = !analysis.bodyVisible
+    ? "amber"
+    : analysis.score >= 85
       ? "emerald"
       : analysis.score >= 68
         ? "amber"
@@ -249,7 +250,9 @@ export function ClipReportPanel({
             Visual Correction Report — {shot.title}
           </h2>
           <Badge tone={scoreTone}>
-            {analysis.score}/100 • {analysis.statusLabel}
+            {analysis.bodyVisible
+              ? `${analysis.score}/100 • ${analysis.statusLabel}`
+              : "Partial Body Frame • Slow-Mo Ready"}
           </Badge>
           {selectedIndex === report.peakIndex && report.frames.length > 1 ? (
             <Badge tone="cyan">Auto-Selected Peak Frame</Badge>
@@ -257,6 +260,20 @@ export function ClipReportPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {report.frames.length > 1 ? (
+            <Button
+              variant={isPlaying ? "danger" : "secondary"}
+              size="sm"
+              onClick={() => setIsPlaying((p) => !p)}
+            >
+              {isPlaying ? (
+                <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <Play className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              )}
+              {isPlaying ? "Pause Slow-Mo" : `Watch Slow-Mo (${playbackSpeed}x)`}
+            </Button>
+          ) : null}
           <Button variant="primary" size="sm" onClick={handleDownload}>
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Save Fix Image
@@ -427,24 +444,40 @@ export function ClipReportPanel({
 
         {/* Right: Score Ring, Biomechanics Breakdown & Deep AI Vision Coach */}
         <div className="space-y-3 lg:col-span-5">
-          <div className="flex items-center gap-3.5 rounded-xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/12 to-cyan-500/10 p-3.5">
-            <ScoreRing score={analysis.score} size={74} strokeWidth={6} label="Form" />
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-300">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Coach Verdict
+          {analysis.bodyVisible ? (
+            <>
+              <div className="flex items-center gap-3.5 rounded-xl border border-emerald-500/25 bg-gradient-to-r from-emerald-500/12 to-cyan-500/10 p-3.5">
+                <ScoreRing score={analysis.score} size={74} strokeWidth={6} label="Form" />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-300">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Coach Verdict
+                  </div>
+                  <p className="text-xs font-medium leading-relaxed text-white sm:text-sm">
+                    {analysis.primaryTip}
+                  </p>
+                </div>
               </div>
-              <p className="text-xs font-medium leading-relaxed text-white sm:text-sm">
-                {analysis.primaryTip}
+
+              <div className="space-y-2">
+                {analysis.metrics.map((metric) => (
+                  <MetricRow key={metric.key} metric={metric} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300">
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Full Body Partially Cut Off On This Frame
+              </div>
+              <p className="text-xs leading-relaxed text-slate-200">
+                Your Slow-Mo video is still fully playable on the left! Scrub or play Slow-Mo to inspect frames where both ankles are inside the frame, or tap{" "}
+                <span className="font-semibold text-cyan-300">Analyze Bat &amp; Posture</span>{" "}
+                below for Gemini Vision feedback on this exact frame.
               </p>
             </div>
-          </div>
-
-          <div className="space-y-2">
-            {analysis.metrics.map((metric) => (
-              <MetricRow key={metric.key} metric={metric} />
-            ))}
-          </div>
+          )}
 
           {onRequestDeepCoach ? (
             <div className="space-y-3 rounded-xl border border-cyan-500/25 bg-slate-950/80 p-3.5">

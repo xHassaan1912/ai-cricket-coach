@@ -201,4 +201,28 @@ describe("selectPeakFrameIndex", () => {
 
     expect(selectPeakFrameIndex(frames, "cover_drive", "right")).toBe(1);
   });
+
+  it("falls back to the frame with the most visible joints when ankles are clipped in every frame", () => {
+    const sparse = makeBaseLandmarks().map((pt) => ({ ...pt, visibility: 0.1 }));
+    const upperBody = makeBaseLandmarks();
+    upperBody[POSE_LANDMARK.LEFT_ANKLE].visibility = 0.1;
+    upperBody[POSE_LANDMARK.RIGHT_ANKLE].visibility = 0.1;
+
+    const frames: CapturedFrame[] = [
+      {
+        timestampMs: 0,
+        dataUrl: "data:image/png;base64,a",
+        landmarks: sparse,
+        analysis: analyzePose(sparse, "cover_drive", "right"),
+      },
+      {
+        timestampMs: 400,
+        dataUrl: "data:image/png;base64,b",
+        landmarks: upperBody,
+        analysis: analyzePose(upperBody, "cover_drive", "right"),
+      },
+    ];
+
+    expect(selectPeakFrameIndex(frames, "cover_drive", "right")).toBe(1);
+  });
 });
