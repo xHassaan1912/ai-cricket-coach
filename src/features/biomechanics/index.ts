@@ -1,4 +1,9 @@
-export { calculateAngleDegrees, calculateHeadTiltDegrees, calculateStanceRatio } from "./lib/angles";
+export {
+  calculateAngleDegrees,
+  calculateHeadTiltDegrees,
+  calculateStanceRatio,
+  calculateTorsoLeanDegrees,
+} from "./lib/angles";
 export { SHOT_DEFINITIONS } from "./lib/shot-rules";
 export { analyzePose, selectPeakFrameIndex } from "./lib/analyzer";
 export {

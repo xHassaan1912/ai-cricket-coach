@@ -53,8 +53,9 @@ export interface ClipReportPanelProps {
 }
 
 function getBarPositions(metric: MetricEvaluation) {
-  const maxScale = metric.unit === "deg" ? (metric.targetMin === 0 ? 45 : 180) : 3.0;
-  const minScale = metric.unit === "deg" ? (metric.targetMin === 0 ? 0 : 60) : 0.4;
+  const isSmallAngle = metric.unit === "deg" && metric.targetMax <= 40;
+  const maxScale = metric.unit === "deg" ? (isSmallAngle ? 45 : 180) : 3.0;
+  const minScale = metric.unit === "deg" ? (isSmallAngle ? 0 : 60) : 0.4;
   const span = maxScale - minScale;
   const clampPct = (v: number) =>
     Math.max(0, Math.min(100, ((v - minScale) / span) * 100));
