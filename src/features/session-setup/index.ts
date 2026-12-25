@@ -10,3 +10,7 @@ export {
   IdealFormGuide,
   type IdealFormGuideProps,
 } from "./components/IdealFormGuide";
+export {
+  ProPoseDiagram,
+  type ProPoseDiagramProps,
+} from "./components/ProPoseDiagram";

@@ -2,6 +2,7 @@ import { Camera, CheckCircle2 } from "lucide-react";
 import { Badge, Card } from "@/components/ui";
 import { SHOT_DEFINITIONS } from "@/features/biomechanics";
 import type { SessionConfig } from "../types";
+import { ProPoseDiagram } from "./ProPoseDiagram";
 
 export interface IdealFormGuideProps {
   config: SessionConfig;
@@ -16,10 +17,12 @@ export function IdealFormGuide({ config }: IdealFormGuideProps) {
     <Card className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-white">
-          Ideal {shot.title} Checklist
+          Ideal {shot.title} Guide
         </h2>
         <Badge tone="cyan">{handedLabel}</Badge>
       </div>
+
+      <ProPoseDiagram shot={config.shot} handedness={config.handedness} />
 
       <div className="flex items-start gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2.5 text-xs text-slate-300">
         <Camera className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
