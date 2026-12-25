@@ -27,7 +27,12 @@ export const POSE_LANDMARK = {
   RIGHT_ANKLE: 28,
 } as const;
 
-export type MetricKey = "frontKnee" | "leadElbow" | "headLevel" | "stanceBase";
+export type MetricKey =
+  | "frontKnee"
+  | "leadElbow"
+  | "headLevel"
+  | "stanceBase"
+  | "torsoLean";
 
 export type MetricStatus = "good" | "warning" | "needs_fix";
 

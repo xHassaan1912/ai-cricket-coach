@@ -14,10 +14,11 @@ import {
   calculateAngleDegrees,
   calculateHeadTiltDegrees,
   calculateStanceRatio,
+  calculateTorsoLeanDegrees,
 } from "./angles";
 import { SHOT_DEFINITIONS } from "./shot-rules";
 
-const MIN_VISIBILITY = 0.45;
+const MIN_VISIBILITY = 0.55;
 
 const REQUIRED_INDICES = [
   POSE_LANDMARK.LEFT_SHOULDER,
@@ -44,7 +45,8 @@ function isBodyVisible(landmarks: LandmarkPoint[]): boolean {
       return false;
     }
     const vis = pt.visibility ?? 1;
-    return vis >= MIN_VISIBILITY;
+    const inBounds = pt.x >= -0.02 && pt.x <= 1.02 && pt.y >= -0.02 && pt.y <= 0.99;
+    return vis >= MIN_VISIBILITY && inBounds;
   });
 }
 
@@ -85,11 +87,13 @@ function buildFeedbackAndArrow(
       case "frontKnee":
         return { feedback: "Front knee bend is right in the power zone." };
       case "leadElbow":
-        return { feedback: "Lead elbow position is strong and controlled." };
+        return { feedback: "Arm and elbow position are strong and controlled." };
       case "headLevel":
-        return { feedback: "Head is level and balanced over the ball." };
+        return { feedback: "Head is level and balanced over the shot." };
       case "stanceBase":
-        return { feedback: "Footwork base gives great stability." };
+        return { feedback: "Footwork base gives solid stability." };
+      case "torsoLean":
+        return { feedback: "Torso lean and weight transfer are well balanced." };
     }
   }
 
@@ -129,7 +133,7 @@ function buildFeedbackAndArrow(
         };
       }
       return {
-        feedback: `Keep a slight athletic bend in your lead elbow (${Math.round(value)}°, aim for ${formatTargetLabel(target)}).`,
+        feedback: `Keep a stronger athletic bend in your elbow (${Math.round(value)}°, aim for ${formatTargetLabel(target)}).`,
         correctionArrow: {
           jointIndex: primaryJointIndex,
           dx: -leadDirX * 0.04,
@@ -170,17 +174,60 @@ function buildFeedbackAndArrow(
           label: "Tighter base",
         },
       };
+
+    case "torsoLean":
+      if (value < target.min) {
+        return {
+          feedback: `Commit your weight forward into the shot (torso too upright at ${Math.round(value)}°, aim for ${formatTargetLabel(target)}).`,
+          correctionArrow: {
+            jointIndex: primaryJointIndex,
+            dx: leadDirX * 0.06,
+            dy: 0.03,
+            label: "Lean into shot",
+          },
+        };
+      }
+      return {
+        feedback: `Stay taller and don't fall over sideways (${Math.round(value)}° lean, aim for ${formatTargetLabel(target)}).`,
+        correctionArrow: {
+          jointIndex: primaryJointIndex,
+          dx: -leadDirX * 0.05,
+          dy: -0.05,
+          label: "Stay balanced",
+        },
+      };
   }
 }
 
+/**
+ * Strict, realistic biomechanics scoring curve:
+ * - Inside target [min, max]: 85..100 (100 near ideal center, 85 at edge)
+ * - Within tolerance (warning): 48..74
+ * - Outside tolerance (needs_fix): 5..44
+ */
 function metricScore(value: number, target: MetricTarget): number {
   if (value >= target.min && value <= target.max) {
-    return 100;
+    if (target.min === 0) {
+      const ratio = value / Math.max(target.max, 1e-3);
+      return Math.round(100 - ratio * 14);
+    }
+    const center = (target.min + target.max) / 2;
+    const halfSpan = Math.max((target.max - target.min) / 2, 1e-3);
+    const distFromCenter = Math.abs(value - center) / halfSpan;
+    return Math.round(100 - distFromCenter * 14);
   }
+
   const distance = value < target.min ? target.min - value : value - target.max;
-  const maxPenaltySpan = Math.max(target.tolerance * 3, 1e-3);
-  const ratio = Math.min(1, distance / maxPenaltySpan);
-  return Math.round(Math.max(20, 100 - ratio * 80));
+  const tol = Math.max(target.tolerance, 1e-3);
+
+  if (distance <= tol) {
+    const warnRatio = distance / tol;
+    return Math.round(74 - warnRatio * 26);
+  }
+
+  const extraDist = distance - tol;
+  const failRatio = Math.min(1, extraDist / (tol * 2));
+  return Math.round(Math.max(5, 44 - failRatio * 39));
 }
 
 function worstStatus(a: MetricStatus | undefined, b: MetricStatus): MetricStatus {
@@ -267,6 +314,13 @@ export function analyzePose(
     landmarks[POSE_LANDMARK.RIGHT_ANKLE],
   );
 
+  const torsoLeanVal = calculateTorsoLeanDegrees(
+    landmarks[POSE_LANDMARK.LEFT_SHOULDER],
+    landmarks[POSE_LANDMARK.RIGHT_SHOULDER],
+    landmarks[POSE_LANDMARK.LEFT_HIP],
+    landmarks[POSE_LANDMARK.RIGHT_HIP],
+  );
+
   const rawEntries: Array<{
     key: MetricKey;
     value: number;
@@ -300,6 +354,17 @@ export function analyzePose(
       value: Math.round(stanceRatioVal * 100) / 100,
       jointIndices: [POSE_LANDMARK.LEFT_ANKLE, POSE_LANDMARK.RIGHT_ANKLE],
       primaryJoint: frontAnkleIdx,
+    },
+    {
+      key: "torsoLean",
+      value: Math.round(torsoLeanVal * 10) / 10,
+      jointIndices: [
+        POSE_LANDMARK.LEFT_SHOULDER,
+        POSE_LANDMARK.RIGHT_SHOULDER,
+        POSE_LANDMARK.LEFT_HIP,
+        POSE_LANDMARK.RIGHT_HIP,
+      ],
+      primaryJoint: leadShoulderIdx,
     },
   ];
 
@@ -343,7 +408,20 @@ export function analyzePose(
     };
   });
 
-  const score = Math.round(totalScore / metrics.length);
+  const needsCount = metrics.filter((m) => m.status === "needs_fix").length;
+  const warningCount = metrics.filter((m) => m.status === "warning").length;
+
+  let score = Math.round(totalScore / metrics.length);
+  if (needsCount >= 2) {
+    score = Math.min(score, 48);
+  } else if (needsCount === 1) {
+    score = Math.min(score, 66);
+  } else if (warningCount >= 2) {
+    score = Math.min(score, 74);
+  } else if (warningCount === 1) {
+    score = Math.min(score, 83);
+  }
+
   const statusLabel: PoseAnalysis["statusLabel"] =
     score >= 85 ? "Pro Form" : score >= 68 ? "Good Form" : "Needs Fix";
 
@@ -398,14 +476,14 @@ export function selectPeakFrameIndex(
     const stanceMetric = analysis.metrics.find((m) => m.key === "stanceBase");
     const kneeMetric = analysis.metrics.find((m) => m.key === "frontKnee");
 
-    // Reward shot commitment (wider stride & active knee flex for Cover Drive / Pull Shot) alongside form score.
+    // Reward shot commitment (wider stride & active knee flex for dynamic shots) alongside form score.
     let commitmentBonus = 0;
     if (shot !== "stance") {
       if (stanceMetric) {
-        commitmentBonus += Math.min(20, stanceMetric.value * 8);
+        commitmentBonus += Math.min(18, stanceMetric.value * 7);
       }
-      if (kneeMetric && kneeMetric.value < 168) {
-        commitmentBonus += Math.min(15, (168 - kneeMetric.value) * 0.4);
+      if (kneeMetric && kneeMetric.value < 165) {
+        commitmentBonus += Math.min(14, (165 - kneeMetric.value) * 0.35);
       }
     }
 

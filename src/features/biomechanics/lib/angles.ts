@@ -48,7 +48,8 @@ export function calculateHeadTiltDegrees(
 }
 
 /**
- * Ratio of ankle stance span to shoulder width.
+ * Horizontal ankle stance width divided by shoulder width.
+ * Uses horizontal separation (dx) so front/back 2D vertical depth cannot fake a wide stride.
  */
 export function calculateStanceRatio(
   leftShoulder: LandmarkPoint,
@@ -56,10 +57,29 @@ export function calculateStanceRatio(
   leftAnkle: LandmarkPoint,
   rightAnkle: LandmarkPoint,
 ): number {
-  const shoulderWidth = distance2D(leftShoulder, rightShoulder);
-  if (shoulderWidth < 0.01) {
+  const shoulderWidth = Math.max(distance2D(leftShoulder, rightShoulder), 0.08);
+  const horizontalAnkleSpan = Math.abs(leftAnkle.x - rightAnkle.x);
+  return horizontalAnkleSpan / shoulderWidth;
+}
+
+/**
+ * Computes torso lean angle from pure vertical (0 deg = upright, higher = athletic lean or slouch).
+ */
+export function calculateTorsoLeanDegrees(
+  leftShoulder: LandmarkPoint,
+  rightShoulder: LandmarkPoint,
+  leftHip: LandmarkPoint,
+  rightHip: LandmarkPoint,
+): number {
+  const midShoulderX = (leftShoulder.x + rightShoulder.x) / 2;
+  const midShoulderY = (leftShoulder.y + rightShoulder.y) / 2;
+  const midHipX = (leftHip.x + rightHip.x) / 2;
+  const midHipY = (leftHip.y + rightHip.y) / 2;
+
+  const dx = Math.abs(midShoulderX - midHipX);
+  const dy = Math.abs(midHipY - midShoulderY);
+  if (dx < 1e-6 && dy < 1e-6) {
     return 0;
   }
-  const ankleSpan = distance2D(leftAnkle, rightAnkle);
-  return ankleSpan / shoulderWidth;
+  return (Math.atan2(dx, Math.max(dy, 1e-6)) * 180) / Math.PI;
 }

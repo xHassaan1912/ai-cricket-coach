@@ -6,7 +6,11 @@ import {
 } from "@/lib/coach-schema";
 import { getServerEnv } from "@/lib/env";
 
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"] as const;
+const GEMINI_MODELS = [
+  "gemini-3.5-flash",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-latest",
+] as const;
 
 async function callGeminiModel(
   model: string,
@@ -36,7 +40,7 @@ async function callGeminiModel(
         ],
         generationConfig: {
           temperature: 0.35,
-          maxOutputTokens: 320,
+          maxOutputTokens: 700,
           responseMimeType: "application/json",
         },
       }),
@@ -149,7 +153,11 @@ export async function POST(request: NextRequest) {
 
       if (!geminiRes.ok) {
         lastStatus = geminiRes.status;
-        if (geminiRes.status === 404 || geminiRes.status === 400) {
+        if (
+          geminiRes.status === 404 ||
+          geminiRes.status === 400 ||
+          geminiRes.status === 503
+        ) {
           continue;
         }
         return NextResponse.json(
