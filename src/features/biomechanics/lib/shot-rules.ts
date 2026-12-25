@@ -128,4 +128,47 @@ export const SHOT_DEFINITIONS: Record<ShotType, ShotDefinition> = {
       },
     },
   },
+  badminton_smash: {
+    id: "badminton_smash",
+    title: "Overhead Smash Ready",
+    subtitle: "Side-on trophy load, racket elbow cocked high, athletic lunge base",
+    cameraGuide:
+      "Stand 7–8 ft back, side-on so your raised racket arm and split-step legs stay fully visible.",
+    checklist: [
+      "Athletic front knee load (130°–160°) ready to explode into the smash",
+      "Racket elbow cocked high in trophy position (75°–125°)",
+      "Head stable tracking the shuttlecock overhead (tilt under 16°)",
+      "Wide side-on launch base (1.35x–2.25x shoulder width)",
+    ],
+    targets: {
+      frontKnee: {
+        min: 130,
+        max: 160,
+        tolerance: 12,
+        unit: "deg",
+        label: "Lead Knee Load",
+      },
+      leadElbow: {
+        min: 75,
+        max: 125,
+        tolerance: 15,
+        unit: "deg",
+        label: "Racket Elbow",
+      },
+      headLevel: {
+        min: 0,
+        max: 16,
+        tolerance: 8,
+        unit: "deg",
+        label: "Head Tracking",
+      },
+      stanceBase: {
+        min: 1.35,
+        max: 2.25,
+        tolerance: 0.3,
+        unit: "ratio",
+        label: "Launch Base",
+      },
+    },
+  },
 };
