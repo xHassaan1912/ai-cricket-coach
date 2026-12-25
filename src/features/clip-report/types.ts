@@ -7,3 +7,12 @@ export interface ClipSessionResult {
   peakIndex: number;
   source: "live_clip" | "upload";
 }
+
+export interface ShotAttemptRecord {
+  id: string;
+  attemptNumber: number;
+  shotTitle: string;
+  handedLabel: string;
+  score: number;
+  report: ClipSessionResult;
+}

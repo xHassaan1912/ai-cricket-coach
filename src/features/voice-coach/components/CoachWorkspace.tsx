@@ -6,6 +6,7 @@ import {
   Camera,
   ExternalLink,
   Eye,
+  GitCompareArrows,
   History,
   KeyRound,
   Square,
@@ -24,9 +25,11 @@ import {
   type PoseAnalysis,
 } from "@/features/biomechanics";
 import {
+  BeforeAfterCompare,
   ClipReportPanel,
   useClipRecorder,
   type ClipSessionResult,
+  type ShotAttemptRecord,
 } from "@/features/clip-report";
 import { LiveCameraStage, usePoseTracker } from "@/features/pose-tracker";
 import {
@@ -41,14 +44,6 @@ import { requestDeepCoach } from "../api/requestDeepCoach";
 import { useVoiceCoach } from "../hooks/useVoiceCoach";
 
 const STORAGE_KEY_GEMINI = "ai_cricket_coach_gemini_key";
-
-interface ShotHistoryEntry {
-  id: string;
-  shotTitle: string;
-  handedLabel: string;
-  score: number;
-  report: ClipSessionResult;
-}
 
 function getLiveBarPositions(metric: MetricEvaluation) {
   const maxScale = metric.unit === "deg" ? (metric.targetMin === 0 ? 45 : 180) : 3.0;
@@ -137,7 +132,9 @@ export function CoachWorkspace() {
   const [showTargetGuide, setShowTargetGuide] = useState<boolean>(true);
   const [showSwingTrail, setShowSwingTrail] = useState<boolean>(true);
   const [clipReport, setClipReport] = useState<ClipSessionResult | null>(null);
-  const [history, setHistory] = useState<ShotHistoryEntry[]>([]);
+  const [history, setHistory] = useState<ShotAttemptRecord[]>([]);
+  const [showCompare, setShowCompare] = useState<boolean>(false);
+  const attemptCounterRef = useRef<number>(0);
   const [showKeyPanel, setShowKeyPanel] = useState<boolean>(false);
   const [geminiApiKey, setGeminiApiKey] = useState<string>("");
   const [coachLanguage, setCoachLanguage] = useState<CoachLanguage>("en");
@@ -201,14 +198,16 @@ export function CoachWorkspace() {
     if (recordHistory && result.peakIndex >= 0) {
       const peakFrame = result.frames[result.peakIndex];
       if (peakFrame && peakFrame.analysis.bodyVisible) {
-        const entry: ShotHistoryEntry = {
+        attemptCounterRef.current += 1;
+        const entry: ShotAttemptRecord = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          attemptNumber: attemptCounterRef.current,
           shotTitle: SHOT_DEFINITIONS[peakFrame.analysis.shot].title,
           handedLabel: peakFrame.analysis.handedness === "right" ? "RH" : "LH",
           score: peakFrame.analysis.score,
           report: result,
         };
-        setHistory((prev) => [entry, ...prev].slice(0, 5));
+        setHistory((prev) => [entry, ...prev].slice(0, 6));
       }
     }
 
@@ -572,15 +571,27 @@ export function CoachWorkspace() {
                   Session Shot History
                 </h2>
               </div>
-              {bestScore !== null ? (
-                <Badge tone="emerald">
-                  <TrendingUp className="h-3 w-3" aria-hidden="true" />
-                  Session Best: {bestScore}/100
-                </Badge>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                {history.length >= 2 ? (
+                  <Button
+                    variant={showCompare ? "primary" : "secondary"}
+                    size="sm"
+                    onClick={() => setShowCompare((v) => !v)}
+                  >
+                    <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />
+                    {showCompare ? "Hide Compare" : "Compare Before vs After"}
+                  </Button>
+                ) : null}
+                {bestScore !== null ? (
+                  <Badge tone="emerald">
+                    <TrendingUp className="h-3 w-3" aria-hidden="true" />
+                    Session Best: {bestScore}/100
+                  </Badge>
+                ) : null}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-              {history.map((item, idx) => (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+              {history.map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -588,7 +599,7 @@ export function CoachWorkspace() {
                   className="flex flex-col items-start rounded-xl border border-slate-800 bg-slate-950/70 px-3 py-2 text-left transition-colors hover:border-emerald-500/40 hover:bg-slate-900 cursor-pointer"
                 >
                   <div className="flex w-full items-center justify-between text-[11px] text-slate-400">
-                    <span>#{history.length - idx}</span>
+                    <span>#{item.attemptNumber}</span>
                     <span>{item.handedLabel}</span>
                   </div>
                   <span className="mt-0.5 line-clamp-1 text-xs font-semibold text-white">
@@ -610,6 +621,14 @@ export function CoachWorkspace() {
               ))}
             </div>
           </Card>
+        ) : null}
+
+        {/* Side-by-Side Before vs After Comparison */}
+        {showCompare && history.length >= 2 ? (
+          <BeforeAfterCompare
+            attempts={history}
+            onClose={() => setShowCompare(false)}
+          />
         ) : null}
 
         {/* Visual Correction Image Report Section */}

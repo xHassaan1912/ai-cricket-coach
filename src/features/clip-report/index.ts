@@ -1,4 +1,8 @@
-export { type ClipSessionResult, type RecorderPhase } from "./types";
+export {
+  type ClipSessionResult,
+  type RecorderPhase,
+  type ShotAttemptRecord,
+} from "./types";
 export {
   useClipRecorder,
   type UseClipRecorderOptions,
@@ -7,6 +11,10 @@ export {
   ClipReportPanel,
   type ClipReportPanelProps,
 } from "./components/ClipReportPanel";
+export {
+  BeforeAfterCompare,
+  type BeforeAfterCompareProps,
+} from "./components/BeforeAfterCompare";
 export {
   downloadCanvasAsPng,
   renderAnnotatedReportCanvas,
