@@ -4,10 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Dumbbell,
   Eye,
   KeyRound,
+  Pause,
+  Play,
   RotateCcw,
   Sparkles,
   Target,
@@ -141,11 +145,28 @@ export function ClipReportPanel({
   const [selectedIndex, setSelectedIndex] = useState<number>(safeInitialIdx);
   const [showTargetGuide, setShowTargetGuide] = useState<boolean>(true);
   const [showAngles, setShowAngles] = useState<boolean>(true);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState<0.25 | 0.5 | 1>(0.5);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     setSelectedIndex(safeInitialIdx);
+    setIsPlaying(false);
   }, [report, safeInitialIdx]);
+
+  useEffect(() => {
+    if (!isPlaying || report.frames.length <= 1) {
+      return;
+    }
+    const intervalMs = Math.round(180 / playbackSpeed);
+    const timer = window.setInterval(() => {
+      setSelectedIndex((prev) => (prev + 1) % report.frames.length);
+    }, intervalMs);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [isPlaying, playbackSpeed, report.frames.length]);
 
   const activeFrame =
     selectedIndex >= 0 && selectedIndex < report.frames.length
@@ -162,6 +183,7 @@ export function ClipReportPanel({
   }, [activeFrame, showAngles, showTargetGuide]);
 
   const handleDownload = () => {
+    setIsPlaying(false);
     const canvas = canvasRef.current;
     if (!canvas || !activeFrame) return;
     const shotId = activeFrame.analysis.shot;
@@ -169,6 +191,7 @@ export function ClipReportPanel({
   };
 
   const handleDeepCoach = () => {
+    setIsPlaying(false);
     const canvas = canvasRef.current;
     if (!canvas || !activeFrame || !onRequestDeepCoach) return;
     onRequestDeepCoach(
@@ -300,16 +323,85 @@ export function ClipReportPanel({
           </div>
 
           {report.frames.length > 1 ? (
-            <div className="space-y-1.5 rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-2.5">
+            <div className="space-y-2.5 rounded-xl border border-slate-800 bg-slate-950/75 px-3.5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant={isPlaying ? "danger" : "primary"}
+                    size="sm"
+                    onClick={() => setIsPlaying((p) => !p)}
+                  >
+                    {isPlaying ? (
+                      <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {isPlaying ? "Pause" : `Slow-Mo Replay (${playbackSpeed}x)`}
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setIsPlaying(false);
+                      setSelectedIndex((prev) =>
+                        prev <= 0 ? report.frames.length - 1 : prev - 1,
+                      );
+                    }}
+                    aria-label="Previous frame"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setIsPlaying(false);
+                      setSelectedIndex(
+                        (prev) => (prev + 1) % report.frames.length,
+                      );
+                    }}
+                    aria-label="Next frame"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
+
+                <div
+                  className="inline-flex rounded-lg border border-slate-800 bg-slate-900 p-0.5 text-[11px]"
+                  role="group"
+                  aria-label="Replay playback speed"
+                >
+                  {([0.25, 0.5, 1] as const).map((speed) => (
+                    <button
+                      key={speed}
+                      type="button"
+                      onClick={() => setPlaybackSpeed(speed)}
+                      className={cn(
+                        "rounded-md px-2 py-0.5 font-semibold cursor-pointer transition-colors",
+                        playbackSpeed === speed
+                          ? "bg-emerald-500/25 text-emerald-200"
+                          : "text-slate-400 hover:text-slate-200",
+                      )}
+                    >
+                      {speed}x
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-slate-300">
-                  Shot Timeline Scrubber (Frame {selectedIndex + 1} /{" "}
+                  Shot Timeline (Frame {selectedIndex + 1} /{" "}
                   {report.frames.length})
                 </span>
                 {report.peakIndex >= 0 && selectedIndex !== report.peakIndex ? (
                   <button
                     type="button"
-                    onClick={() => setSelectedIndex(report.peakIndex)}
+                    onClick={() => {
+                      setIsPlaying(false);
+                      setSelectedIndex(report.peakIndex);
+                    }}
                     className="text-cyan-400 hover:underline cursor-pointer"
                   >
                     Jump to Peak Frame
@@ -321,7 +413,10 @@ export function ClipReportPanel({
                 min={0}
                 max={report.frames.length - 1}
                 value={selectedIndex}
-                onChange={(e) => setSelectedIndex(Number(e.target.value))}
+                onChange={(e) => {
+                  setIsPlaying(false);
+                  setSelectedIndex(Number(e.target.value));
+                }}
                 className="w-full accent-emerald-400 cursor-pointer"
                 aria-label="Scrub captured shot frames"
               />
