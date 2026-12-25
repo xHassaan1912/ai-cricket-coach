@@ -18,7 +18,7 @@ import {
 } from "./angles";
 import { SHOT_DEFINITIONS } from "./shot-rules";
 
-const MIN_VISIBILITY = 0.55;
+const MIN_VISIBILITY = 0.45;
 
 const REQUIRED_INDICES = [
   POSE_LANDMARK.LEFT_SHOULDER,
@@ -45,7 +45,7 @@ function isBodyVisible(landmarks: LandmarkPoint[]): boolean {
       return false;
     }
     const vis = pt.visibility ?? 1;
-    const inBounds = pt.x >= -0.02 && pt.x <= 1.02 && pt.y >= -0.02 && pt.y <= 0.99;
+    const inBounds = pt.x >= -0.05 && pt.x <= 1.05 && pt.y >= -0.05 && pt.y <= 1.08;
     return vis >= MIN_VISIBILITY && inBounds;
   });
 }
@@ -460,6 +460,10 @@ export function selectPeakFrameIndex(
   shot: ShotType,
   handedness: Handedness,
 ): number {
+  if (frames.length === 0) {
+    return -1;
+  }
+
   let bestIdx = -1;
   let bestRank = -Infinity;
 
@@ -494,5 +498,23 @@ export function selectPeakFrameIndex(
     }
   });
 
-  return bestIdx;
+  if (bestIdx >= 0) {
+    return bestIdx;
+  }
+
+  // Fallback: if ankles were slightly clipped in every frame, pick the frame with the most visible landmarks
+  // so Slow-Mo Replay and Gemini Vision still open on the clearest frame instead of failing.
+  let fallbackIdx = 0;
+  let maxVisibleJoints = -1;
+  frames.forEach((frame, idx) => {
+    const visibleCount = frame.landmarks.filter(
+      (pt) => (pt.visibility ?? 0) >= MIN_VISIBILITY,
+    ).length;
+    if (visibleCount > maxVisibleJoints) {
+      maxVisibleJoints = visibleCount;
+      fallbackIdx = idx;
+    }
+  });
+
+  return fallbackIdx;
 }
